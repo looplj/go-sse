@@ -55,8 +55,12 @@ type Parser struct {
 }
 
 // Next parses a single field from the reader. It returns false when there are no more fields to parse.
+// Calls after EOF are idempotent and continue to return false.
 func (r *Parser) Next(f *Field) bool {
 	if !r.fieldScanner.Next(f) {
+		if r.inputScanner == nil {
+			return false
+		}
 		if !r.inputScanner.Scan() {
 			// Do this to signal EOF, which bufio.Scanner suppresses.
 			if r.inputScanner.Err() == nil {

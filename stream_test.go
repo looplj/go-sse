@@ -227,6 +227,21 @@ func TestStream_Recv_EventAtEOF(t *testing.T) {
 	}
 }
 
+func TestStream_Recv_EventEndingWithSingleNewlineAtEOFIsExhaustionSafe(t *testing.T) {
+	r := newTestReadCloser("data: Final event\n")
+	stream := sse.NewStream(r)
+	defer stream.Close()
+
+	event, err := stream.Recv()
+	tests.Equal(t, err, nil, "unexpected error for final event")
+	tests.Equal(t, event.Data, "Final event", "unexpected final event data")
+
+	for range 3 {
+		_, err = stream.Recv()
+		tests.Equal(t, err, io.EOF, "expected stable EOF after final event")
+	}
+}
+
 func TestStream_Recv_EmptyStream(t *testing.T) {
 	r := newTestReadCloser("")
 	stream := sse.NewStream(r)

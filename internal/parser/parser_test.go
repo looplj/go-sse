@@ -169,6 +169,27 @@ data: still, here's some data: you deserve it
 	})
 }
 
+func TestParserNextIsIdempotentAfterEOF(t *testing.T) {
+	p := parser.New(strings.NewReader("data: final\n"))
+	var f parser.Field
+
+	if !p.Next(&f) {
+		t.Fatalf("expected final field, got %v", p.Err())
+	}
+	if f.Name != parser.FieldNameData || f.Value != "final" {
+		t.Fatalf("unexpected final field: %#v", f)
+	}
+
+	for range 3 {
+		if p.Next(&f) {
+			t.Fatalf("unexpected field after EOF: %#v", f)
+		}
+		if p.Err() != io.EOF {
+			t.Fatalf("expected stable EOF, got %v", p.Err())
+		}
+	}
+}
+
 func BenchmarkParser(b *testing.B) {
 	b.ReportAllocs()
 
