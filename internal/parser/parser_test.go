@@ -184,3 +184,30 @@ func BenchmarkParser(b *testing.B) {
 
 	_ = f
 }
+
+func TestParserNextAfterEOF(t *testing.T) {
+	t.Parallel()
+
+	// Regression test: calling Next after EOF (when the input scanner has been
+	// released) must return false instead of panicking with a nil pointer
+	// dereference. This scenario occurs when callers keep draining a stream
+	// after it has been fully consumed, e.g. an Anthropic inbound transformer
+	// that pulls one more event after the [DONE] marker.
+	r := strings.NewReader("data: hello\n\ndata: world\n\n")
+	p := parser.New(r)
+
+	var f parser.Field
+	fields := 0
+	for p.Next(&f) {
+		fields++
+	}
+	if fields != 4 {
+		t.Fatalf("expected 4 fields (2 events x data+blank), got %d", fields)
+	}
+
+	for i := 0; i < 3; i++ {
+		if p.Next(&f) {
+			t.Fatalf("Next returned true after EOF (iteration %d)", i)
+		}
+	}
+}
